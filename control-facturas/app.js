@@ -956,6 +956,13 @@ const emptyDB = () => ({ version: 5, seq: 0, facturas: [], mensuales: {}, anuale
 let db = emptyDB();
 /** Estado de la interfaz (filtros, año visible, etc.) */
 const ui = { view: 'facturas', filtro: 'todas', q: '', orden: 'asc', year: new Date().getFullYear(), openYear: null };
+ui.ff = { anio: String(new Date().getFullYear()) };
+const anioDeFecha = fecha => {
+  const anio = String(fecha || '').slice(0, 4);
+  return /^\d{4}$/.test(anio) ? anio : '';
+};
+const opcionesAnio = fechas => [...new Set([String(new Date().getFullYear()), ...fechas.map(anioDeFecha).filter(Boolean)])]
+  .sort((a, b) => b.localeCompare(a));
 
 /** Documentos de una factura, en el orden en que llegan */
 const DOCS_F = [
@@ -1481,11 +1488,14 @@ function cardVM(f) {
 /** Página principal: indicadores + tarjetas en el orden en que se agregaron. */
 function renderFacturas() {
   const all = db.facturas;
-  const cuenta = k => all.filter(f => estadoFactura(f) === k).length;
-  const pend = all.filter(f => estadoFactura(f) === 'pendiente');
-  const year = String(new Date().getFullYear());
-  const cobradas = all.filter(f => estadoFactura(f) === 'cobrado' && (f.fechaCobro || f.updatedAt || '').startsWith(year));
-  let list = all.filter(f => ui.filtro === 'todas' || estadoFactura(f) === ui.filtro);
+  const anios = opcionesAnio(all.map(f => f.fechaEmision || f.fechaCobro || f.createdAt));
+  const anio = anios.includes(ui.ff.anio) ? ui.ff.anio : anios[0];
+  ui.ff.anio = anio;
+  const delAnio = all.filter(f => anioDeFecha(f.fechaEmision || f.fechaCobro || f.createdAt) === anio);
+  const cuenta = k => delAnio.filter(f => estadoFactura(f) === k).length;
+  const pend = delAnio.filter(f => estadoFactura(f) === 'pendiente');
+  const cobradas = all.filter(f => estadoFactura(f) === 'cobrado' && anioDeFecha(f.fechaCobro) === anio);
+  let list = delAnio.filter(f => ui.filtro === 'todas' || estadoFactura(f) === ui.filtro);
   if (ui.q) {
     const q = ui.q.toLowerCase();
     list = list.filter(f => [f.seq, f.referencia, f.contrato, f.descripcion, f.sede, f.cliente, f.folio, f.uuid, f.notas, baseName(f)].join(' ').toLowerCase().includes(q));
@@ -1494,7 +1504,7 @@ function renderFacturas() {
 
   $('#view').innerHTML = R('vista-facturas', {
     k: {
-      porCobrar: pend.reduce((s, f) => s + (f.total || 0), 0), nPend: pend.length, year,
+      porCobrar: pend.reduce((s, f) => s + (f.total || 0), 0), nPend: pend.length, year: anio,
       cobrado: cobradas.reduce((s, f) => s + (f.montoCobrado || 0), 0), cobradoSinIva: cobradas.reduce((s, f) => s + cobradoSinIva(f), 0),
       // IVA del año: trasladado de las facturas cobradas (flujo de efectivo), retenido por la UNAM y neto
       ivaAnual: r2(cobradas.reduce((s, f) => s + desglose(f).iva, 0)),
@@ -1502,8 +1512,8 @@ function renderFacturas() {
       ivaNetoAnual: r2(cobradas.reduce((s, f) => s + desglose(f).iva - desglose(f).retIva, 0)),
       nPorFacturar: cuenta('porfacturar'), saldoDisp: saldoTotalDisp(), nSaldo: declsConSaldo().filter(r => saldoDisp(r) > 0).length
     },
-    q: ui.q, ordenLabel: ui.orden === 'asc' ? '↑ Más antiguas' : '↓ Más recientes',
-    chips: [['todas', 'Todas', all.length], ['porfacturar', 'Por facturar', cuenta('porfacturar')], ['pendiente', 'Pendientes de pago', cuenta('pendiente')],
+    q: ui.q, anio, anios, ordenLabel: ui.orden === 'asc' ? '↑ Más antiguas' : '↓ Más recientes',
+    chips: [['todas', 'Todas', delAnio.length], ['porfacturar', 'Por facturar', cuenta('porfacturar')], ['pendiente', 'Pendientes de pago', cuenta('pendiente')],
       ['cobrado', 'Cobradas', cuenta('cobrado')], ['cancelada', 'Canceladas', cuenta('cancelada')]]
       .map(([k, label, count]) => ({ k, label, count, on: ui.filtro === k })),
     cards: list.map(cardVM), hayFacturas: all.length > 0
@@ -1511,6 +1521,7 @@ function renderFacturas() {
 
   const q = $('#q');
   q.oninput = () => { ui.q = q.value; const pos = q.selectionStart; renderFacturas(); const n = $('#q'); n.focus(); n.setSelectionRange(pos, pos); };
+  $('#fAnio') && ($('#fAnio').onchange = e => { ui.ff.anio = e.target.value; renderFacturas(); });
   $('#orden').onclick = () => { ui.orden = ui.orden === 'asc' ? 'desc' : 'asc'; renderFacturas(); };
   $$('[data-f]').forEach(b => b.onclick = () => { ui.filtro = b.dataset.f; renderFacturas(); });
   $$('.frow').forEach(r => {
@@ -3198,11 +3209,15 @@ ui.gf = { cols: {}, q: '', sort: { k: 'fecha', d: 1 } };
 function gastosFiltrados(excepto) {
   const q = ui.gf.q.toLowerCase();
   return db.gastos.filter(g => {
+    if (anioDeFecha(g.fechaEmision) !== ui.gf.anio) return false;
     for (const [k, sel] of Object.entries(ui.gf.cols)) if (k !== excepto && sel && !sel.has(String(GCOLS[k].fn(g) ?? ''))) return false;
     return !q || [g.uuid, g.rfcEmisor, g.nombreEmisor, g.tipo, g.nota, g.cfdi?.conceptos].join(' ').toLowerCase().includes(q);
   });
 }
 function renderGastos() {
+  const anios = opcionesAnio(db.gastos.map(g => g.fechaEmision));
+  const anio = anios.includes(ui.gf.anio) ? ui.gf.anio : anios[0];
+  ui.gf.anio = anio;
   const filas = gastosFiltrados();
   const { k, d } = ui.gf.sort;
   const key = { fecha: g => g.fechaEmision || '', emisor: g => g.nombreEmisor || '', monto: g => g.monto, tipo: g => g.tipo || '', efecto: g => g.efecto, mes: g => g.fechaEmision || '', estatus: g => g.estatus }[k] || (g => g.fechaEmision);
@@ -3210,8 +3225,6 @@ function renderGastos() {
   const calc = filas.map(g => ({ g, c: calcGasto(g) }));
   const sum = f => r2(calc.reduce((s, x) => s + f(x.c), 0));
   // chips rápidos de mes (del año elegido)
-  const anios = [...new Set(db.gastos.map(g => (g.fechaEmision || '').slice(0, 4)).filter(Boolean))].sort();
-  const anio = ui.gf.anio || anios[anios.length - 1] || String(new Date().getFullYear());
   const selMes = ui.gf.cols.mes;
   $('#view').innerHTML = R('vista-gastos', {
     k: { subtotal: sum(c => c.subtotal), iva: sum(c => c.iva), total: sum(c => c.total), n: filas.length, cuentan: calc.filter(x => x.c.cuenta).length,
@@ -3576,17 +3589,19 @@ ui.bf = { cols: {}, q: '', sort: { k: 'fecha', d: 1 } };
 function bancoFiltrado(excepto) {
   const q = ui.bf.q.toLowerCase();
   return db.banco.filter(m => {
+    if (anioDeFecha(m.fecha) !== ui.bf.anio) return false;
     for (const [k, sel] of Object.entries(ui.bf.cols)) if (k !== excepto && sel && !sel.has(String(BCOLS[k].fn(m)))) return false;
     return !q || [m.concepto, m.referencia, m.nota, m.deposito, m.retiro].join(' ').toLowerCase().includes(q);
   });
 }
 function renderBanco() {
+  const anios = opcionesAnio(db.banco.map(m => m.fecha));
+  const anio = anios.includes(ui.bf.anio) ? ui.bf.anio : anios[0];
+  ui.bf.anio = anio;
   const filas = bancoFiltrado();
   const { k, d } = ui.bf.sort;
   const key = { fecha: m => m.fecha + (m.hora || ''), mes: m => m.fecha, tipo: m => tipoMov(m), mov: m => m.deposito - m.retiro, conc: m => String(BCOLS.conc.fn(m)), monto: m => m.deposito - m.retiro }[k];
   filas.sort((a, b) => { const x = key(a), y = key(b); return (x > y ? 1 : x < y ? -1 : 0) * d; });
-  const anios = [...new Set(db.banco.map(m => m.fecha.slice(0, 4)))].sort();
-  const anio = ui.bf.anio || anios[anios.length - 1] || String(new Date().getFullYear());
   const selMes = ui.bf.cols.mes;
   const dep = r2(filas.reduce((s, m) => s + m.deposito, 0)), ret = r2(filas.reduce((s, m) => s + m.retiro, 0));
   const vinc = filas.filter(m => m.facturaId);

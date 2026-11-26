@@ -302,8 +302,8 @@
      2. FACTURAS
      ================================================================= -->
 
-<!-- Página principal: indicadores, búsqueda, filtros y tarjetas.
-     Datos: { k:{indicadores}, q, ordenLabel, chips:[], cards:[cardVM], hayFacturas } -->
+<!-- Página principal: indicadores, año, búsqueda, filtros y tarjetas.
+     Datos: { k:{indicadores}, q, anio, anios:[], ordenLabel, chips:[], cards:[cardVM], hayFacturas } -->
 <script type="text/x-jsrender" id="vista-facturas">
 <div class="kpis">
   <div class="kpi amber"><small>Por cobrar</small><b>{{:~money(k.porCobrar)}}</b><span class="sub">{{:k.nPend}} factura(s)</span></div>
@@ -314,6 +314,7 @@
 </div>
 <div class="toolbar">
   <div class="search">{{:~icon('search')}}<input id="q" type="search" placeholder="Buscar referencia, folio, UUID, sede…" value="{{>q}}"></div>
+  {{if anios.length > 1}}<select id="fAnio" class="anio-sel" aria-label="Año de las facturas">{{for anios}}<option {{if #data==~root.anio}}selected{{/if}}>{{:#data}}</option>{{/for}}</select>{{else}}<b class="anio-lbl">{{:anio}}</b>{{/if}}
   <button class="btn" id="orden" title="Cambiar orden">{{>ordenLabel}}</button>
 </div>
 <div class="chips">
