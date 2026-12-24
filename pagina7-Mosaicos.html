@@ -117,7 +117,7 @@
       </p>
 
       <a
-        href="https://drive.google.com/drive/folders/1wANpKZvUpoSGIVAUtzhSJgx31YTkWIEp?usp=drive_link"
+        data-drive-link="mosaicos"
         target="_blank"
         rel="noopener noreferrer"
         class="btn btn-primary"
@@ -259,6 +259,7 @@
 
   <script src="js/app.js"></script>
   <script src="js/templates.js"></script>
+  <script src="js/drive-links.js"></script>
 
   <script>
   (() => {
@@ -289,6 +290,7 @@
     let subiendo = false;
     let tareasActuales = [];  // último lote de grupos [[tarea,...], ...]
     let rutaActual = null;
+    let urlsVistaPrevia = [];
 
     /* ===========================================================
        UTILIDADES BÁSICAS
@@ -595,6 +597,8 @@
 
     function mostrarVistaPrevia() {
       const cont = $("listaCapturas");
+      urlsVistaPrevia.forEach(url => URL.revokeObjectURL(url));
+      urlsVistaPrevia = [];
       cont.innerHTML = "";
 
       const capturas = agruparImagenes(imagenesSeleccionadas, tamanoGrupoActual());
@@ -606,6 +610,8 @@
         const completa = imgs.length > 1;
         const urlImagen1 = URL.createObjectURL(imgs[0]);
         const urlImagen2 = completa ? URL.createObjectURL(imgs[1]) : null;
+        urlsVistaPrevia.push(urlImagen1);
+        if (urlImagen2) urlsVistaPrevia.push(urlImagen2);
 
         col.innerHTML = `
           <div class="captura-card card border">
@@ -614,8 +620,8 @@
               <i class="bi bi-clock-history estado-icono pendiente" data-captura="${idx}"></i>
             </div>
             <div class="captura-thumbs">
-              <img class="${completa ? "" : "unica"}" src="${urlImagen1}" alt="Imagen 1">
-              ${completa ? `<img src="${urlImagen2}" alt="Imagen 2">` : ""}
+              <img class="${completa ? "" : "unica"}" src="${urlImagen1}" alt="Imagen 1" loading="lazy" decoding="async">
+              ${completa ? `<img src="${urlImagen2}" alt="Imagen 2" loading="lazy" decoding="async">` : ""}
             </div>
           </div>
         `;
@@ -623,6 +629,12 @@
         cont.appendChild(col);
       });
     }
+
+    window.addEventListener("pagehide", (event) => {
+      if (event.persisted) return;
+      urlsVistaPrevia.forEach(url => URL.revokeObjectURL(url));
+      urlsVistaPrevia = [];
+    });
 
     /* ===========================================================
        FORMULARIO Y BOTÓN

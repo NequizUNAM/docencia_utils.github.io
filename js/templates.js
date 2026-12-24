@@ -4,6 +4,7 @@ $.views.templates({
     '<div class="card-body">' +
     '<h5 class="card-title text-primary">{{:title}}</h5>' +
     '<p class="card-text text-muted">{{:body}}</p>' +
+    '<a class="btn btn-outline-primary" href="{{>url}}">Abrir</a>' +
     '</div></div>',
 
   galleryTpl: '<div class="col-md-4 mb-4">' +

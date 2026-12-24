@@ -156,7 +156,7 @@
             <i class="bi bi-exclamation-triangle-fill me-1"></i> Reg. Incidencia
           </button>
           
-          <a href="https://docs.google.com/spreadsheets/d/e/2PACX-1vR_dzYtU6M2pXhM_WP076ksiU0cwHXFcFd6Xj977SFpyv6QHlKafcp0KcZjjvvC-ivklZ9QEgYGizWW/pubhtml" target="_blank" class="btn btn-success-custom px-3 fw-semibold shadow-sm">
+          <a data-drive-link="bitacoraAsistencia" target="_blank" rel="noopener noreferrer" class="btn btn-success-custom px-3 fw-semibold shadow-sm">
             <i class="bi bi-file-earmark-excel me-1"></i> Ver Data
           </a>
         </div>
@@ -317,6 +317,7 @@
   <script src="https://cdn.datatables.net/1.13.7/js/jquery.dataTables.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.7/js/dataTables.bootstrap5.min.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/drive-links.js"></script>
 
   <script>
   /* =========================================================================
@@ -333,6 +334,13 @@
     return resp.json();
   }
 
+  let incidenciaPreviewUrl = null;
+  function limpiarVistaPreviaIncidencia() {
+    if (incidenciaPreviewUrl) URL.revokeObjectURL(incidenciaPreviewUrl);
+    incidenciaPreviewUrl = null;
+    $("#incidenciaImagenPreview").addClass("d-none").attr("src", "");
+  }
+
   async function llamarWebAppPost(action, payload = {}) {
     const resp = await fetch(WEB_APP_URL, {
       method: "POST",
@@ -341,6 +349,15 @@
     });
     if (!resp.ok) throw new Error(`Error de red en ${action} (${resp.status})`);
     return resp.json();
+  }
+
+  function urlImagenHistorica(value) {
+    try {
+      const url = new URL(value, window.location.href);
+      return ["http:", "https:"].includes(url.protocol) ? url.href : "";
+    } catch (_) {
+      return "";
+    }
   }
 
   function fetchGrupos() {
@@ -517,18 +534,21 @@
       registros.forEach(r => {
         const isBitacora = (r.tipo === 'Bitácora');
         const badgeClass = isBitacora ? 'bg-primary' : 'bg-warning text-dark';
-        const imgHtml = r.imagenUrl ? `<img src="${r.imagenUrl}" class="thumb-historico img-thumbnail" data-img-url="${r.imagenUrl}" alt="Evidencia">` : '<span class="text-muted small">Sin foto</span>';
+        const imageUrl = urlImagenHistorica(r.imagenUrl);
+        const imgHtml = imageUrl
+          ? `<img src="${escapeHtml(imageUrl)}" class="thumb-historico img-thumbnail" data-img-url="${escapeHtml(imageUrl)}" alt="Evidencia" loading="lazy" decoding="async">`
+          : '<span class="text-muted small">Sin foto</span>';
 
         filasHtml += `
           <tr>
-            <td class="text-nowrap small fw-semibold">${r.fecha || '-'}</td>
-            <td><span class="badge ${badgeClass}">${r.tipo || 'Registro'}</span></td>
-            <td class="fw-bold">${r.folio || '-'}</td>
-            <td>${r.nombre || '-'}</td>
-            <td class="small">${r.grupo || '-'}</td>
-            <td><span class="badge bg-secondary">${r.sesion || '-'}</span></td>
+            <td class="text-nowrap small fw-semibold">${escapeHtml(r.fecha || '-')}</td>
+            <td><span class="badge ${badgeClass}">${escapeHtml(r.tipo || 'Registro')}</span></td>
+            <td class="fw-bold">${escapeHtml(r.folio || '-')}</td>
+            <td>${escapeHtml(r.nombre || '-')}</td>
+            <td class="small">${escapeHtml(r.grupo || '-')}</td>
+            <td><span class="badge bg-secondary">${escapeHtml(r.sesion || '-')}</span></td>
             <td style="min-width: 250px;">
-              <div class="p-2 bg-light rounded border-start border-3 border-primary small fw-medium" style="white-space: pre-wrap;">${r.comentario || r.detalle || '-'}</div>
+              <div class="p-2 bg-light rounded border-start border-3 border-primary small fw-medium" style="white-space: pre-wrap;">${escapeHtml(r.comentario || r.detalle || '-')}</div>
             </td>
             <td class="text-center">${imgHtml}</td>
           </tr>
@@ -653,7 +673,7 @@
       $("#incidenciaFolio").val("");
       $("#incidenciaTexto").val("");
       $("#incidenciaImagen").val("");
-      $("#incidenciaImagenPreview").addClass("d-none").attr("src", "");
+      limpiarVistaPreviaIncidencia();
       mostrarEstado("#incidenciaEstado", "");
       $("#btnGuardarIncidencia").prop("disabled", false).html('<i class="bi bi-save"></i> Guardar Incidencia');
       $("#btnCancelarIncidencia").prop("disabled", false);
@@ -662,14 +682,18 @@
 
     $("#incidenciaImagen").on("change", function () {
       const file = this.files[0];
+      limpiarVistaPreviaIncidencia();
       if (!file) {
-        $("#incidenciaImagenPreview").addClass("d-none").attr("src", "");
         return;
       }
-      const reader = new FileReader();
-      reader.onload = e => $("#incidenciaImagenPreview").removeClass("d-none").attr("src", e.target.result);
-      reader.readAsDataURL(file);
+      incidenciaPreviewUrl = URL.createObjectURL(file);
+      $("#incidenciaImagenPreview")
+        .attr("src", incidenciaPreviewUrl)
+        .attr("loading", "lazy")
+        .attr("decoding", "async")
+        .removeClass("d-none");
     });
+    $("#modalIncidencia").on("hidden.bs.modal", limpiarVistaPreviaIncidencia);
 
     // Guardar Incidencia
     $("#btnGuardarIncidencia").on("click", async function () {
