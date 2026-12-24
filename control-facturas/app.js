@@ -55,7 +55,7 @@ const CONFIG = {
   APP_NAME: 'Control de Facturas',
 
   /** Súbelo cada vez que cambies templates.html (evita usar copia vieja en caché). */
-  VERSION: '21',
+  VERSION: '22',
 
   /**
    * SHA-256 de la contraseña de desbloqueo.
@@ -934,7 +934,7 @@ const R = (name, data = {}) => {
        subtotal, iva, retIsr, retIva, montoCobrado, fechaCobro,
        pagadaSinComplemento, cancelada, notas, createdAt, updatedAt,
        docs: { solicitud, facturaPdf, facturaXml, complementoPdf,
-               complementoXml, facturaPdfOriginal }   ← metas de Store
+               complementoXml, facturaPdfOriginal, complementoCancelaciones[] }   ← metas de Store
      } ],
      mensuales: { "2025-07": {
        periodo, estado (pendiente|presentada|pagada), fechaPresentacion,
@@ -1079,7 +1079,7 @@ function nuevaFactura() {
     metodoPago: 'PPD', total: 0, ivaRate: C.IVA_DEFAULT, retIsrRate: C.RET_ISR_DEFAULT, retIvaRate: C.RET_IVA_DEFAULT,
     desgloseManual: true, subtotal: 0, iva: 0, retIsr: 0, retIva: 0,   // true = se captura la cantidad y se calcula el total
     montoCobrado: 0, fechaCobro: '', pagadaSinComplemento: false, cancelada: false, notas: '',
-    docs: { solicitud: null, facturaPdf: null, facturaXml: null, complementoPdf: null, complementoXml: null, facturaPdfOriginal: null }
+    docs: { solicitud: null, facturaPdf: null, facturaXml: null, complementoPdf: null, complementoXml: null, facturaPdfOriginal: null, complementoCancelaciones: [] }
   };
 }
 
@@ -1092,6 +1092,7 @@ function migrar(d) {
   d.facturas.forEach(f => {
     f.rfcEmisor ??= C.RFC_EMISOR || '';
     f.docs.facturaPdfOriginal ??= null;
+    f.docs.complementoCancelaciones ??= [];
     f.contrato ??= ''; f.parcialidad ??= 0; f.parcialidades ??= 0;
     f.complemento ??= { uuid: '', parcialidad: 0, saldoInsoluto: null };
     // v<8 calculaba desde el total: se pasa a "desde la cantidad".
@@ -1634,6 +1635,7 @@ function openFactura(orig, preload = {}) {
   // vínculo, vacía (aunque la factura ya tenga complemento).
   { const dep0 = orig ? db.banco.find(m => m.facturaId === f.id) : null; f.fechaCobro = dep0 ? dep0.fecha : ''; }
   const pending = {};                                          // key → File | 'REMOVE'
+  const pendingCancelaciones = [];
   const m = openModal({
     title: isNew ? 'Nueva factura' : `Factura #${f.seq} · ${f.referencia || 'sin referencia'}`, size: 'wide',
     body: R('factura-form', { f, sedes: [...new Set(db.facturas.map(x => x.sede).filter(Boolean))] }),
@@ -1669,15 +1671,21 @@ function openFactura(orig, preload = {}) {
         const meta = f.docs[d.key];
         const extra = d.key === 'facturaPdf' && meta?.watermarked && !pending[d.key]
           ? { note: `Con marca de agua ${C.WATERMARK_TEXT}`, extra: f.docs.facturaPdfOriginal ? { act: 'orig', label: 'Original' } : null } : {};
+        if (['complementoPdf', 'complementoXml'].includes(d.key) && meta && !pendingCancelaciones.length) extra.canRemove = false;
         return slotVM(d.key, `${d.etapa} · ${d.label}`, meta, pending[d.key], extra);
       })
     });
+    $('#cancelComplemento', m.el).hidden = pendingCancelaciones.length > 0 || !(f.docs.complementoPdf || f.docs.complementoXml);
     refresh();
   }
   /** Actualiza etapas, nombre de archivo, resúmenes, desglose y estado mientras se escribe */
   function refresh() {
     readForm();
     const tmp = { ...f, docs: docsEfectivos() };
+    $('#cancelCompHistory', m.el).innerHTML = R('complemento-cancelaciones', {
+      archivos: (f.docs.complementoCancelaciones || []).map((meta, index) => ({ ...meta, index, numero: index + 1 })),
+      pendientes: pendingCancelaciones.map(file => ({ name: file.name }))
+    });
     const h = etapasHechas(tmp);
     $('#tl', m.el).innerHTML = R('factura-timeline', { etapas: ['Solicitud', 'Factura + XML', 'Cobrado'].map((t, i) => ({ t, n: i + 1, done: h[i] })) });
     $('#nombreArchivo', m.el).textContent = baseName(f) + '.pdf / .xml';
@@ -1887,11 +1895,37 @@ function openFactura(orig, preload = {}) {
     const btn = e.target.closest('[data-act]'); if (!btn) return;
     const key = btn.closest('[data-slot]').dataset.slot;
     const def = DOCS_F.find(d => d.key === key), act = btn.dataset.act;
-    if (act === 'pick') { const file = await pickFile(def.accept); if (file) onFile(key, file); }
+    if (act === 'pick') {
+      if (['complementoPdf', 'complementoXml'].includes(key) && f.docs[key] && !pendingCancelaciones.length) {
+        return toast('Para sustituir este archivo, primero usa "Cancelar complemento" y guarda su PDF de cancelación.', 'err');
+      }
+      const file = await pickFile(def.accept); if (file) onFile(key, file);
+    }
     if (act === 'view') openViewer(pending[key] instanceof File ? pending[key] : f.docs[key]);
     if (act === 'orig') openViewer(f.docs.facturaPdfOriginal);
     if (act === 'remove') { if (f.docs[key]) pending[key] = 'REMOVE'; else delete pending[key]; drawSlots(); }
     if (act === 'undo') { delete pending[key]; drawSlots(); }
+  });
+  $('#cancelComplemento', m.el).onclick = async () => {
+    if (!await confirmar('Se retirará el complemento actual. Para registrar la cancelación, selecciona su PDF de cancelación. Después podrás subir el nuevo complemento y su XML.', 'Continuar', true)) return;
+    const file = await pickFile('application/pdf,.pdf');
+    if (!file) return;
+    if (!(/\.pdf$/i.test(file.name) || file.type === 'application/pdf')) return toast('Selecciona el PDF de cancelación.', 'err');
+    pendingCancelaciones.push(file);
+    pending.complementoPdf = 'REMOVE';
+    pending.complementoXml = 'REMOVE';
+    f.complemento = { uuid: '', parcialidad: 0, saldoInsoluto: null };
+    F('compUuid').value = '';
+    F('compParcialidad').value = '';
+    F('compSaldo').value = '';
+    F('montoCobrado').value = '';
+    drawSlots();
+  };
+  $('#cancelCompHistory', m.el).addEventListener('click', e => {
+    const btn = e.target.closest('[data-cancel-view]');
+    if (!btn) return;
+    const meta = f.docs.complementoCancelaciones[Number(btn.dataset.cancelView)];
+    if (meta) openViewer(meta);
   });
 
   /*
@@ -1939,8 +1973,23 @@ function openFactura(orig, preload = {}) {
         }
         if (key === 'facturaPdf') f.docs.facturaPdfOriginal = null;
       }
+      for (const file of pendingCancelaciones) {
+        b.set(`Guardando PDF de cancelación ${f.docs.complementoCancelaciones.length + 1}…`);
+        const numero = String(f.docs.complementoCancelaciones.length + 1).padStart(2, '0');
+        const meta = await Store.putFile(file, `${baseName(f)}_CANCELACION_COMPLEMENTO_${numero}.pdf`, folderOf(f));
+        meta.original = file.name;
+        f.docs.complementoCancelaciones.push(meta);
+      }
       b.set('Ordenando nombres…');
       for (const [key, meta] of Object.entries(f.docs)) {
+        if (Array.isArray(meta)) {
+          if (key === 'complementoCancelaciones') {
+            for (let i = 0; i < meta.length; i++) {
+              await Store.renameFile(meta[i], `${baseName(f)}_CANCELACION_COMPLEMENTO_${String(i + 1).padStart(2, '0')}.pdf`);
+            }
+          }
+          continue;
+        }
         if (meta) await Store.renameFile(meta, docName(f, key, extOf(meta.name)));
       }
       b.set('Revisando marca de agua…');

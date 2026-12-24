@@ -1,8 +1,13 @@
 function loadPartial(selector, url, callback) {
   fetch(url)
-    .then(res => res.text())
+    .then(res => {
+      if (!res.ok) throw new Error(`HTTP ${res.status} al cargar ${url}`);
+      return res.text();
+    })
     .then(html => {
-      document.querySelector(selector).innerHTML = html;
+      const target = document.querySelector(selector);
+      if (!target) throw new Error(`No existe el contenedor ${selector}`);
+      target.innerHTML = html;
       if (callback) callback();
     })
     .catch(err => console.error('Error cargando partial:', url, err));

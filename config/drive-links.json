@@ -1,0 +1,22 @@
+{
+  "_comentario": "Enlaces públicos de Drive usados por las páginas estáticas. No guardar aquí secretos ni credenciales.",
+  "links": {
+    "convertidorImagenes": {
+      "_comentario": "Carpeta destino para INE y fotografías desde ambas versiones del convertidor.",
+      "url": "https://drive.google.com/drive/folders/1fTY4BJ_MHE6IBLHOy5okDO2lFWPMed8e"
+    },
+    "mosaicos": {
+      "_comentario": "Carpeta de Drive donde se organizan los mosaicos SDCP.",
+      "url": "https://drive.google.com/drive/folders/1wANpKZvUpoSGIVAUtzhSJgx31YTkWIEp?usp=drive_link"
+    },
+    "manualAsesores": {
+      "_comentario": "Manual PDF de asesores; url abre Drive y previewUrl se muestra en el iframe.",
+      "url": "https://drive.google.com/file/d/1Lh7SE3WkUL4Q7RjplL4B8MSOQrUu83DJ/view?usp=drive_link",
+      "previewUrl": "https://drive.google.com/file/d/1Lh7SE3WkUL4Q7RjplL4B8MSOQrUu83DJ/preview"
+    },
+    "bitacoraAsistencia": {
+      "_comentario": "Hoja publicada de datos/bitácora enlazada desde Registro de Asistencia.",
+      "url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vR_dzYtU6M2pXhM_WP076ksiU0cwHXFcFd6Xj977SFpyv6QHlKafcp0KcZjjvvC-ivklZ9QEgYGizWW/pubhtml"
+    }
+  }
+}

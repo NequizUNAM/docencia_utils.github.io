@@ -58,6 +58,14 @@ El permiso de propietario es `drive.file`: permite a la app trabajar con los
 archivos que crea o que el usuario abre con ella, no explorar todo el Drive.
 Si se deja `GOOGLE_CLIENT_ID` vacío, la app sólo guarda datos en ese navegador.
 
+## Cancelar y sustituir un complemento
+
+En el formulario de una factura con complemento, usa **Cancelar complemento** y
+selecciona el PDF de cancelación. La app conserva cada PDF de cancelación en los
+documentos de la factura y permite subir el nuevo PDF y XML del complemento,
+incluso en el mismo guardado. Los PDF de cancelación quedan listados en el
+formulario para volver a abrirlos.
+
 ## Compartir en modo de sólo lectura
 
 Para que otra persona vea el panel, comparte la carpeta raíz desde la opción

@@ -326,7 +326,7 @@
         <div class="d-flex align-items-center gap-2 flex-wrap">
 
           <!-- BOTÓN PARA ABRIR LA CARPETA EN GOOGLE DRIVE -->
-          <a id="btnAbrirDrive" href="#" target="_blank" class="btn btn-outline-success">
+          <a id="btnAbrirDrive" data-drive-link="convertidorImagenes" target="_blank" rel="noopener noreferrer" class="btn btn-outline-success">
             <i class="bi bi-folder-symlink me-2"></i>Abrir Carpeta Drive
           </a>
 
@@ -666,18 +666,15 @@
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
   <script src="js/app.js"></script>
+  <script src="js/drive-links.js"></script>
   <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
-
-  <!-- OCR: Tesseract.js, usado para leer INE (frente y reverso) -->
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <script>
     // =======================================
     // VARIABLES GLOBALES Y ESTADOS
     // =======================================
     const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbygqhpJct88ZhbtH6tnfkPys3vgggJiVLyjufqJ-Pz9bSLcvM1ohYS4sVgAFe8Al3ed/exec";
-    const GOOGLE_DRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1fTY4BJ_MHE6IBLHOy5okDO2lFWPMed8e";
     const CLAVE_LS_PROCESADO_POR = "convertidor_procesado_por";
 
     // Almacenamos el objeto Image puro para poder rotarlo si se necesita
@@ -692,8 +689,6 @@
     let bitacoraDataTable = null;
     let folioInfoToken = 0; // evita que una respuesta vieja pise a una nueva
     let ocrToken = 0;       // evita que una lectura OCR vieja pise a una nueva
-
-    $("#btnAbrirDrive").attr("href", GOOGLE_DRIVE_FOLDER_URL);
 
     // =======================================
     // PROCESADO POR: PERSISTE EN LOCALSTORAGE
@@ -993,13 +988,34 @@ if (data.found) {
 
     let ineOcrWorker = null;
     let ineOcrWorkerPromise = null;
+    let tesseractScriptPromise = null;
     window.folioNombreActual = "";
+
+    function cargarTesseract_() {
+      if (window.Tesseract) return Promise.resolve(window.Tesseract);
+      if (!tesseractScriptPromise) {
+        tesseractScriptPromise = new Promise((resolve, reject) => {
+          const script = document.createElement("script");
+          script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+          script.async = true;
+          script.onload = () => window.Tesseract
+            ? resolve(window.Tesseract)
+            : reject(new Error("Tesseract.js cargó, pero no está disponible."));
+          script.onerror = () => {
+            tesseractScriptPromise = null;
+            reject(new Error("No se pudo cargar Tesseract.js desde el CDN."));
+          };
+          document.head.appendChild(script);
+        });
+      }
+      return tesseractScriptPromise;
+    }
 
     async function obtenerIneOcrWorker_() {
       if (ineOcrWorker) return ineOcrWorker;
 
       if (!ineOcrWorkerPromise) {
-        ineOcrWorkerPromise = Tesseract.createWorker("spa", 1, {
+        ineOcrWorkerPromise = cargarTesseract_().then(tesseract => tesseract.createWorker("spa", 1, {
           logger: info => {
             if (!info || !info.status) return;
 
@@ -1012,11 +1028,16 @@ if (data.found) {
             $("#ineOcrResultado .ocr-progress-bar")
               .css("width", `${Math.max(0, Math.min(100, pct))}%`);
           }
-        });
+        }));
       }
 
-      ineOcrWorker = await ineOcrWorkerPromise;
-      return ineOcrWorker;
+      try {
+        ineOcrWorker = await ineOcrWorkerPromise;
+        return ineOcrWorker;
+      } catch (error) {
+        ineOcrWorkerPromise = null;
+        throw error;
+      }
     }
 
     function normalizarTexto_(texto) {

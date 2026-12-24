@@ -136,6 +136,26 @@
 {{for slots tmpl="slot"/}}
 </script>
 
+<script type="text/x-jsrender" id="complemento-cancelaciones">
+{{if archivos.length || pendientes.length}}
+  <div class="list">
+    {{for archivos}}
+      <div class="li">
+        <div class="mini-ico">PDF</div>
+        <div class="grow"><b>Cancelación de complemento {{:numero}}</b><small>{{>name}}</small></div>
+        <button type="button" class="btn sm" data-cancel-view="{{:index}}">Ver</button>
+      </div>
+    {{/for}}
+    {{for pendientes}}
+      <div class="li">
+        <div class="mini-ico">PDF</div>
+        <div class="grow"><b>PDF de cancelación pendiente</b><small>{{>name}} · se guardará al guardar</small></div>
+      </div>
+    {{/for}}
+  </div>
+{{/if}}
+</script>
+
 <!-- Primera vez: elegir dónde guardar -->
 <script type="text/x-jsrender" id="setup">
 <main><div class="setup">
@@ -381,7 +401,10 @@
 
   <fieldset><legend>Documentos</legend>
     <div class="slots" id="slots"></div>
+    <button type="button" class="btn danger" id="cancelComplemento" hidden>Cancelar complemento</button>
+    <div id="cancelCompHistory"></div>
     <p class="hint">Se guardarán como <b id="nombreArchivo"></b>. Los datos se leen solos al subir el PDF de solicitud, la factura (PDF o XML) y el complemento.</p>
+    <p class="hint">Al cancelar un complemento, registra su PDF de cancelación; después puedes subir el nuevo PDF y XML.</p>
   </fieldset>
 
   <fieldset><legend>Datos</legend>
