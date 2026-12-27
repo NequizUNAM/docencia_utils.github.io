@@ -1,0 +1,18 @@
+# Credenciales: nunca se suben
+config/credenciales.js
+.env
+*.key
+*.pem
+
+# Evidencias y datos personales: nunca se suben
+evidencias/
+datos_locales/
+*-ine.jpg
+*-foto.jpg
+*.xlsx
+*.csv
+
+# Sistema
+Thumbs.db
+.DS_Store
+*Zone.Identifier

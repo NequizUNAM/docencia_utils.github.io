@@ -40,24 +40,35 @@ la navegación principal. `respaldo/rutas.html` contiene enlaces de ejemplo
 | `semana1.html`, `semana2.html` | Guías de actividades de curso |
 | `test.html` | Página de prueba de guía y contenidos |
 
-## Enlaces de Drive
+## Organización del código
 
-Los enlaces públicos de Drive y Google Sheets usados por las páginas están en
-[`config/drive-links.json`](./config/drive-links.json). Es JSON estándar: sus
-propiedades `_comentario` explican cada entrada sin usar comentarios no válidos
-en JSON. [`js/drive-links.js`](./js/drive-links.js) carga la configuración y
-asigna los enlaces marcados con `data-drive-link` o `data-drive-preview`.
-Actualiza ese archivo si cambia una carpeta o archivo de Drive; no pongas
-contraseñas ni secretos ahí.
+| Archivo | Qué contiene |
+|---|---|
+| `config/config.js` | Direcciones de Apps Script, enlaces y carpetas de Drive, tiempos y límites |
+| `config/credenciales.ejemplo.js` | Plantilla de credenciales; la copia real no se sube |
+| `datos/catalogos.js` | Cursos, turnos, sesiones, grupos, portada e itinerario |
+| `js/comun.js` | Texto seguro, imágenes, librerías a pedido, tareas en paralelo |
+| `js/api.js` | Todas las consultas y subidas a Apps Script |
+| `js/app.js` | Menú y pie de página |
+| `js/drive-links.js` | Pone los enlaces de Drive en la página |
+| `js/paginas/` | La lógica de cada página, un archivo por página |
+| `control-facturas/config.js` | Ajustes de Control de Facturas |
+
+Para cambiar un enlace, una carpeta o el servicio, edita solo `config/config.js`. Para agregar un curso,
+`datos/catalogos.js`. **Nunca escribas contraseñas en esos archivos: son públicos.**
+
+La revisión completa, con hallazgos y pendientes, está en [README-AUDITORIA.md](./README-AUDITORIA.md).
+
+## Trabajar en local
 
 Para desarrollar localmente, sirve el repositorio desde un servidor HTTP; las
-páginas y la configuración JSON no funcionan correctamente con `file://`.
+páginas no funcionan correctamente con `file://`. Con XAMPP encendido:
+`http://localhost/docencia_utils.github.io/`.
 
 ## Observaciones de mantenimiento
 
-- Los convertidores `pagina2-convertidor-drive*.html` mantienen variantes
-  funcionales distintas; conviene decidir cuál será la versión oficial antes de
-  consolidarlas.
+- Los convertidores `pagina2-convertidor-drive*.html` comparten el código y solo
+  cambian la presentación del OCR; conviene decidir cuál será la versión oficial.
 - Las páginas de `respaldo/` enlazaban semanas 3 y 4, pero esos archivos no
   existen; se quitaron esos accesos muertos. Si se recuperan los materiales,
   pueden volver a agregarse.
@@ -66,7 +77,8 @@ páginas y la configuración JSON no funcionan correctamente con `file://`.
   tráfico requiere cambiar el servicio receptor y probar su compatibilidad.
 - Las fotos de asistencia se conservan en su calidad original. Si se desea
   reducir su tamaño antes de subirlas, hay que acordar la calidad y dimensiones
-  máximas para no degradar evidencia documental.
+  máximas para no degradar evidencia documental. Ya está listo para activarse con
+  `comprimirIncidencias` en `config/config.js`.
 - La herramienta `lista_jeraquizada/comunes-cataloga.html` incluye imágenes
   embebidas y depende de rutas absolutas (`/lib`, `/Comunes/Girar`) que no están
   incluidas aquí; requiere sus dependencias del sitio de origen para funcionar.

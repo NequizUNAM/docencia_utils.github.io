@@ -5,7 +5,7 @@
    en templates.html y se dibujan con JsRender; los estilos en index.html.
 
    Índice
-     1. CONFIG ............ ajustes tipo ".env" (contraseña, RFC, Google)
+     1. CONFIG ............ ajustes (están en config.js)
      2. Utilidades ........ formato de dinero/fechas, íconos
      3. CFDI .............. lector de XML de factura y complemento de pago
     3b. Solicitud UNAM .... lectura del PDF de solicitud (texto u OCR)
@@ -47,128 +47,11 @@
 
 
 /* =========================================================================
-   1. CONFIG  (equivalente a un archivo .env)
+   1. CONFIG  (los valores están en config.js)
    ⚠ En GitHub Pages este archivo es público: la contraseña sólo evita
      miradas casuales. Tus PDF están protegidos por tu cuenta de Google.
    ========================================================================= */
-const CONFIG = {
-  APP_NAME: 'Control de Facturas',
-
-  /** Súbelo cada vez que cambies templates.html (evita usar copia vieja en caché). */
-  VERSION: '22',
-
-  /**
-   * SHA-256 de la contraseña de desbloqueo.
-   * Contraseña sugerida: [RETIRADO]
-   * Para cambiarla: Ajustes → "Cambiar contraseña" genera el código a pegar aquí.
-   */
-  PASSWORD_SHA256: '',
-
-  /**
-   * Contraseña de SOLO LECTURA. Quien entra con ella se conecta con SU cuenta
-   * de Google y la app encuentra sola la carpeta "Control Facturas" que tú le
-   * compartiste en Drive (como Lector). No puede agregar, editar ni borrar.
-   * Va en texto porque la protección real es compartir la carpeta sólo con
-   * su correo; se muestra en el botón "Compartir solo lectura".
-   */
-  READONLY_PASSWORD: '',
-
-  /**
-   * GASTOS · tipos de factura (columna "Tipo Factura" de tu Excel).
-   *   iva: '16'      → subtotal = monto / 1.16 ; IVA = monto − subtotal
-   *   iva: 'exento'  → subtotal = monto ; IVA = 0 (honorarios médicos)
-   *   cuenta: false  → no suma (nómina, banco, no aplica)
-   * Puedes agregar tipos nuevos aquí.
-   */
-  TIPOS_GASTO: [
-    { tipo: 'GASTOS EN GENERAL', iva: '16' },
-    { tipo: 'EQUIPO DE OFICINA', iva: '16' },
-    { tipo: 'GASTOS MEDICOS', iva: 'exento' },
-    { tipo: 'NOMINA', cuenta: false },
-    { tipo: 'BANCO', cuenta: false },
-    { tipo: 'NO APLICA', cuenta: false }
-  ],
-  /** Reglas por nombre del emisor (de tu macro ResaltarCriterios) */
-  REGLAS_GASTO: [
-    { texto: 'universidad', tipo: 'NOMINA' },
-    { texto: 'gobernacion', tipo: 'NOMINA' },
-    { texto: 'impulso', tipo: 'NOMINA' }
-  ],
-  /** BANCO · diferencia máxima (pesos) que usaba la conciliación automática.
-   *  Ya no se usa: desde la v20 no hay vínculo automático banco→factura;
-   *  el vínculo se hace a mano en Banco → "Vincular factura". */
-  TOLERANCIA_BANCO: 1.00,
-
-  /** Minutos sin uso antes de bloquear la app. */
-  AUTO_LOCK_MINUTES: 15,
-
-  /**
-   * ID de cliente OAuth de Google Cloud (tipo "Aplicación web").
-   * Vacío = la app guarda todo sólo en este navegador.
-   * Pasos: console.cloud.google.com → habilitar "Google Drive API" →
-   * pantalla de consentimiento (agrega tu correo como usuario de prueba) →
-   * Credenciales → ID de cliente OAuth → Aplicación web → en "Orígenes de
-   * JavaScript autorizados" pon https://TU-USUARIO.github.io
-   */
-  GOOGLE_CLIENT_ID: '283041748014-l5okmhe1f1ff8o0b19klfu90035napjj.apps.googleusercontent.com',
-
-  /** Carpeta que se crea en tu Drive. */
-  DRIVE_ROOT_FOLDER: 'Control Facturas',
-
-  /** Nombre de archivos:  053_XAXX010101000_03124.pdf / .xml */
-  RFC_EMISOR: 'XAXX010101000',   // se usa si el XML no trae el RFC del emisor
-  SEQ_DIGITS: 3,                 // 53 → 053
-
-  /** Texto de la marca de agua que se pone al PDF de la factura cobrada. */
-  WATERMARK_TEXT: 'FACTURADO',
-
-  /** Valores iniciales del desglose (en %). */
-  IVA_DEFAULT: 16,
-  RET_ISR_DEFAULT: 10,       // honorarios UNAM: 10 %  (RESICO: 1.25)
-  /**
-   * Retención de IVA. Tu factura timbrada usa la tasa exacta 10.67 %
-   * (11,075 × 0.1067 = 1,181.70 → total 10,557.80). La solicitud de la UNAM
-   * usa 2/3 del IVA (1,181.33 → 10,558.17); por eso el total puede diferir
-   * unos centavos y la app usa el cálculo del SAT.
-   */
-  RET_IVA_DEFAULT: 10.67,
-
-  /** Idioma del OCR para PDF escaneados o fotos (tesseract.js). */
-  OCR_LANG: 'spa',
-
-  /**
-   * Datos para facturar a la UNAM (tomados de tu factura y tu complemento timbrados).
-   * Se usan como valores por defecto y en el botón "Datos para facturar".
-   */
-  EMISOR: {
-    rfc: 'XAXX010101000',
-    nombre: 'PEDRO ERNESTO NEQUIZ MEDINA',
-    cp: '56340',
-    regimen: '612 · Personas Físicas con Actividades Empresariales y Profesionales'
-  },
-  RECEPTOR: {
-    rfc: 'UNA2907227Y5',
-    nombre: 'UNIVERSIDAD NACIONAL AUTONOMA DE MEXICO',
-    cp: '04510',
-    regimen: '603 · Personas Morales con Fines no Lucrativos',
-    usoCfdi: 'G03 · Gastos en general'
-  },
-  /** Factura de ingreso a la UNAM (honorarios por actividad) */
-  FACTURA: {
-    tipo: 'I · Ingreso', moneda: 'MXN · Peso Mexicano', formaPago: '99 · Por definir',
-    metodoPago: 'PPD · Pago en parcialidades o diferido', exportacion: '01 · No aplica',
-    claveProdServ: '86101601', cantidad: '1', claveUnidad: 'ACT', unidad: 'Actividad',
-    objetoImp: '02 · Sí objeto de impuesto',
-    tasaIva: '0.160000', tasaRetIva: '0.106700', tasaRetIsr: '0.100000'
-  },
-  /** Complemento de pago (REP 2.0), tomado de tu complemento timbrado */
-  COMPLEMENTO: {
-    tipo: 'P · Pago', usoCfdi: 'CP01 · Pagos', claveProdServ: '84111506', cantidad: '1', claveUnidad: 'ACT',
-    descripcion: 'Pago', valorUnitario: '0', objetoImp: '01 · No objeto de impuesto', moneda: 'XXX',
-    version: '2.0', formaPago: '03 · Transferencia electrónica de fondos', monedaPago: 'MXN · Peso Mexicano', tipoCambio: '1',
-    objetoImpDR: '02 · Sí objeto de impuesto'
-  }
-};
+const CONFIG = window.CF_CONFIG;   // se define en config.js
 const C = CONFIG;
 
 /**
@@ -1278,8 +1161,9 @@ function initLock() {
     if (Date.now() < lockedUntil) { err.textContent = `Demasiados intentos. Espera ${Math.ceil((lockedUntil - Date.now()) / 1000)} s.`; return; }
     if (!window.crypto?.subtle) { err.textContent = 'Abre la página con https:// (GitHub Pages) para poder desbloquear.'; return; }
     const pw = $('#lockPw').value;
-    if (await sha256(pw) === C.PASSWORD_SHA256) { Store.setRole('owner'); return unlock(); }
-    if (C.READONLY_PASSWORD && pw === C.READONLY_PASSWORD) { Store.setRole('lector'); return unlock(); }
+    const codigo = await sha256(pw);
+    if (codigo === C.PASSWORD_SHA256) { Store.setRole('owner'); return unlock(); }
+    if (codigo === C.READONLY_PASSWORD_SHA256) { Store.setRole('lector'); return unlock(); }
     if (++fails >= 5) { lockedUntil = Date.now() + 30000; fails = 0; }
     err.textContent = 'Contraseña incorrecta';
     const fm = $('#lockForm'); fm.classList.remove('shake'); void fm.offsetWidth; fm.classList.add('shake');
@@ -2858,9 +2742,9 @@ function openGuiaSAT(f, tipo) {
    ========================================================================= */
 function openCompartir() {
   const url = location.origin + location.pathname;
-  const mensaje = `Hola, te comparto mi panel de facturas en solo lectura:\n1) Entra a ${url}\n2) Contraseña: ${C.READONLY_PASSWORD}\n3) Presiona "Conectar con Google" y entra con TU cuenta de Google\n4) Acepta el permiso y verás el panel (no se puede modificar nada).`;
+  const mensaje = `Hola, te comparto mi panel de facturas en solo lectura:\n1) Entra a ${url}\n2) Contraseña de solo lectura: te la paso aparte\n3) Presiona "Conectar con Google" y entra con TU cuenta de Google\n4) Acepta el permiso y verás el panel (no se puede modificar nada).`;
   const m = openModal({ title: 'Compartir solo lectura', size: 'wide', body: R('compartir', {
-    drive: Store.mode === 'drive', url, pass: C.READONLY_PASSWORD, mensaje, folder: C.DRIVE_ROOT_FOLDER,
+    drive: Store.mode === 'drive', url, mensaje, folder: C.DRIVE_ROOT_FOLDER,
     folderLink: Store.folderLink(), consola: 'https://console.cloud.google.com/auth/audience', puedeCompartir: !!navigator.share
   }) });
   const copiar = async (t, ok = 'Copiado') => { try { await navigator.clipboard.writeText(t); toast(ok, 'ok'); } catch { toast('No se pudo copiar', 'err'); } };

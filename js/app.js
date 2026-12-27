@@ -1,44 +1,34 @@
-function loadPartial(selector, url, callback) {
-  fetch(url)
-    .then(res => {
-      if (!res.ok) throw new Error(`HTTP ${res.status} al cargar ${url}`);
-      return res.text();
-    })
-    .then(html => {
-      const target = document.querySelector(selector);
-      if (!target) throw new Error(`No existe el contenedor ${selector}`);
-      target.innerHTML = html;
-      if (callback) callback();
-    })
-    .catch(err => console.error('Error cargando partial:', url, err));
-}
-
-document.addEventListener('DOMContentLoaded', function () {
-  loadPartial('#header-container', 'partials/header.html', function () {
-
-    // 1. Marca link activo en sidebar
-    document.querySelectorAll('#mainMenu .nav-link').forEach(link => {
-      if (link.href === window.location.href) {
-        link.classList.add('active');
-        link.style.background = 'rgba(255,255,255,0.15)';
-        link.style.borderRadius = '6px';
-      }
-    });
-
-    // 2. Clona el menú del sidebar al offcanvas móvil sin duplicar HTML
-    const menuDesktop = document.querySelector('#mainMenu');
-    const menuMobile  = document.querySelector('#menuMobileContent');
-    if (menuDesktop && menuMobile) {
-      const clone = menuDesktop.cloneNode(true);
-      clone.id = 'mainMenuMobile';
-      // Ajusta colores para fondo blanco del offcanvas
-      clone.querySelectorAll('.nav-link').forEach(l => {
-        l.style.color = '#001f5b';
-      });
-      menuMobile.appendChild(clone);
+/* =========================================================================
+   ARMAZÓN DEL PORTAL · js/app.js
+   -------------------------------------------------------------------------
+   Carga el menú (partials/header.html) y el pie (partials/footer.html) y
+   marca en el menú la página actual.
+   ========================================================================= */
+(() => {
+  /** Inserta un fragmento HTML del propio sitio dentro de un contenedor. */
+  async function cargarFragmento(selector, url) {
+    const destino = document.querySelector(selector);
+    if (!destino) return;
+    try {
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      destino.innerHTML = await resp.text();
+    } catch (err) {
+      console.error("Error cargando fragmento:", url, err);
     }
+  }
 
-  });
+  /** Resalta el enlace de la página actual y el grupo del menú que lo contiene. */
+  function marcarPaginaActual() {
+    const actual = location.pathname.endsWith("/") ? `${location.pathname}index.html` : location.pathname;
+    document.querySelectorAll("#offcanvasNavbar a[href]").forEach(a => {
+      if (a.getAttribute("href") === "#" || a.pathname !== actual) return;
+      a.classList.add("active");
+      a.setAttribute("aria-current", "page");
+      a.closest(".dropdown")?.querySelector(".dropdown-toggle").classList.add("active");
+    });
+  }
 
-  loadPartial('#footer-container', 'partials/footer.html');
-});
+  cargarFragmento("#header-container", "partials/header.html").then(marcarPaginaActual);
+  cargarFragmento("#footer-container", "partials/footer.html");
+})();

@@ -29,8 +29,7 @@ requiere una cuenta de servicio ni un secreto de cliente.
 
 ## 2. Pega el ID en la app
 
-Abre `app.js` y, al inicio del archivo, busca el objeto `CONFIG`. Reemplaza el
-valor de `GOOGLE_CLIENT_ID` con el ID creado en Google Cloud:
+Abre `config.js` y reemplaza el valor de `GOOGLE_CLIENT_ID` con el ID creado en Google Cloud:
 
 ```js
 GOOGLE_CLIENT_ID: 'TU-ID-DE-CLIENTE.apps.googleusercontent.com',
@@ -41,7 +40,7 @@ Drive de la persona propietaria; por defecto es `Control Facturas`. Si cambias
 ese nombre, usa el mismo en todas las instalaciones que deban encontrar la
 carpeta compartida.
 
-Publica juntos `index.html`, `app.js` y `templates.html` en HTTPS. Para probar
+Publica juntos `index.html`, `config.js`, `app.js` y `templates.html` en HTTPS. Para probar
 localmente, desde esta carpeta ejecuta `python -m http.server 8000` y abre
 `http://localhost:8000`. No abras `index.html` con doble clic: la app necesita
 cargar `templates.html` desde un servidor.
@@ -75,7 +74,9 @@ la aplicación esté en modo de pruebas. Luego entra con la contraseña de sólo
 lectura de la app y autoriza el permiso de lectura de Drive. La app buscará la
 carpeta compartida y no permitirá editar desde su interfaz.
 
-La contraseña de la app no es un secreto: `app.js` se descarga públicamente.
+La contraseña de la app no protege los archivos: `config.js` se descarga
+públicamente y solo guarda su código SHA-256. La contraseña de solo lectura la
+entregas tú por otro medio; la app ya no la muestra ni la escribe en el mensaje.
 La autorización real para ver los archivos depende de la cuenta Google y de los
 permisos con los que se compartió la carpeta. Comparte sólo con personas
 autorizadas y no guardes contraseñas, secretos ni credenciales privadas en los
