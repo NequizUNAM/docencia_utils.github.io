@@ -1,50 +1,27 @@
+/* =========================================================================
+   ENLACES DE DRIVE · js/drive-links.js
+   -------------------------------------------------------------------------
+   Pone en la página los enlaces definidos en config/config.js (drive).
+   Antes los pedía a un JSON aparte; ahora ya vienen cargados y el botón
+   funciona de inmediato.
+   ========================================================================= */
 (() => {
-  const scriptUrl = document.currentScript && document.currentScript.src;
-  if (!scriptUrl) throw new Error("No se pudo determinar la ubicación de drive-links.js");
+  const PERMITIDOS = ["drive.google.com", "docs.google.com"];
 
-  const elements = Array.from(document.querySelectorAll("[data-drive-link], [data-drive-preview]"));
-  elements.forEach(el => {
-    el.setAttribute("aria-disabled", "true");
-    el.title = "Cargando enlace de Google Drive…";
+  document.querySelectorAll("[data-drive-link], [data-drive-preview]").forEach(el => {
+    const esVista = el.hasAttribute("data-drive-preview");
+    const nombre = el.dataset.driveLink || el.dataset.drivePreview;
+    const entrada = window.APP_CONFIG.drive[nombre];
+    const valor = entrada && (esVista ? entrada.previewUrl : entrada.url);
+
+    try {
+      const url = new URL(valor);
+      if (url.protocol !== "https:" || !PERMITIDOS.includes(url.hostname)) throw new Error("dirección no permitida");
+      el[esVista ? "src" : "href"] = url.href;
+    } catch (err) {
+      el.setAttribute("aria-disabled", "true");
+      el.title = "Enlace no disponible. Revisa config/config.js.";
+      console.error(`Enlace de Drive "${nombre}":`, err);
+    }
   });
-
-  const configUrl = new URL("../config/drive-links.json", scriptUrl);
-  fetch(configUrl)
-    .then(response => {
-      if (!response.ok) throw new Error(`No se pudo cargar ${configUrl} (${response.status})`);
-      return response.json();
-    })
-    .then(config => {
-      if (!config || !config.links) throw new Error("La configuración de enlaces no contiene links");
-
-      const resolved = elements.map(el => {
-        const preview = el.hasAttribute("data-drive-preview");
-        const key = el.dataset.driveLink || el.dataset.drivePreview;
-        const entry = config.links[key];
-        const value = entry && (preview ? entry.previewUrl : entry.url);
-        if (!value) throw new Error(`Falta la URL ${preview ? "de vista previa" : ""} para "${key}"`);
-
-        const url = new URL(value);
-        if (url.protocol !== "https:" || !["drive.google.com", "docs.google.com"].includes(url.hostname)) {
-          throw new Error(`La URL configurada para "${key}" no es un enlace HTTPS de Google Drive`);
-        }
-        return { el, preview, url: url.href };
-      });
-
-      resolved.forEach(({ el, preview, url }) => {
-        if (preview) el.src = url;
-        else el.href = url;
-        el.setAttribute("aria-disabled", "false");
-        el.removeAttribute("title");
-      });
-    })
-    .catch(error => {
-      elements.forEach(el => {
-        if (el.tagName === "IFRAME") el.removeAttribute("src");
-        else el.removeAttribute("href");
-        el.setAttribute("aria-disabled", "true");
-        el.title = "No se pudo cargar la configuración de enlaces. Recarga la página.";
-      });
-      console.error("Error cargando los enlaces de Google Drive:", error);
-    });
 })();

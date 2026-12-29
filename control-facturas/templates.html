@@ -22,7 +22,7 @@
     4. Mensuales     declaraciones mensuales
     5. Anuales       declaraciones anuales
 
-  ⚠ Si editas este archivo, sube CONFIG.VERSION en app.js para que los
+  ⚠ Si editas este archivo, sube VERSION en config.js para que los
     navegadores no usen una copia vieja guardada en caché.
   =====================================================================
 -->
@@ -208,7 +208,7 @@
 </script>
 
 <!-- Compartir solo lectura (sólo dueño).
-     Datos: { drive, url, pass, mensaje, folder, folderLink, consola, puedeCompartir } -->
+     Datos: { drive, url, mensaje, folder, folderLink, consola, puedeCompartir } -->
 <script type="text/x-jsrender" id="compartir">
 {{if !drive}}
   <div class="readbox warn"><div class="ic">{{:~icon('drive')}}</div><div><b>Primero conecta Google Drive.</b> Para compartir, tus datos deben estar en Drive (Ajustes → Conectar Google Drive).</div></div>
@@ -230,7 +230,7 @@
     <b>Envíale el acceso.</b>
     <div class="cfdi" style="margin-top:8px">
       <div class="cfdi-row"><span class="k">Dirección</span><span class="v">{{>url}}</span><button type="button" class="icon-btn mini" data-copy="{{>url}}" aria-label="Copiar dirección">{{:~icon('copy')}}</button></div>
-      <div class="cfdi-row"><span class="k">Contraseña de solo lectura</span><span class="v"><b>{{>pass}}</b></span><button type="button" class="icon-btn mini" data-copy="{{>pass}}" aria-label="Copiar contraseña">{{:~icon('copy')}}</button></div>
+      <div class="cfdi-row"><span class="k">Contraseña de solo lectura</span><span class="v">Dásela tú por otro medio (la app no la muestra)</span></div>
     </div>
     <pre class="msg">{{>mensaje}}</pre>
     <div class="btnrow">
@@ -264,7 +264,7 @@
     {{if drive}}<button class="btn" id="toLocal">Desconectar Drive</button>
     {{else}}<button class="btn primary" id="toDrive">{{:~icon('drive')}} Conectar Google Drive</button>{{/if}}
   {{else}}
-    <p class="hint" style="margin:0">Para usar Drive, escribe tu GOOGLE_CLIENT_ID en CONFIG, al inicio de app.js.</p>
+    <p class="hint" style="margin:0">Para usar Drive, escribe tu GOOGLE_CLIENT_ID en config.js.</p>
   {{/if}}
 </fieldset>
 <fieldset><legend>Nombres de archivo</legend>
