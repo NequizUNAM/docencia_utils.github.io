@@ -298,3 +298,45 @@
         max-height: calc(100vh - 330px) !important;
       }
     }
+
+/* ===============================
+   REVISIÓN DE APOYO DE LA INE (js/ine/vista.js)
+   =============================== */
+.ine-ok { color: #198754; }
+.ine-alerta { color: #b45309; }
+.ine-falla { color: #b02a37; }
+.ine-nd { color: #6c757d; }
+
+#ineOcrPanel { background: #ffffff !important; }
+
+.ine-resumen {
+  display: flex; gap: .6rem; align-items: flex-start;
+  padding: .6rem .75rem; border-radius: 8px; border: 1px solid #e1e7ed; background: #fff;
+}
+.ine-resumen > .bi { font-size: 1.4rem; line-height: 1; }
+.ine-resumen-falla { border-color: #f1c2c7; background: #fff5f6; }
+.ine-resumen-alerta { border-color: #f3dcb8; background: #fffaf2; }
+.ine-resumen-ok { border-color: #c3e6cb; background: #f4fbf6; }
+
+.ine-figura { margin: 0; background: #fff; border: 1px solid #e1e7ed; border-radius: 8px; padding: .35rem; }
+.ine-figura figcaption { font-size: .72rem; font-weight: 700; color: var(--azul-marino); margin-top: .25rem; text-align: center; }
+.ine-cara-canvas { width: 100%; height: auto; display: block; border-radius: 4px; }
+
+.ine-tabla { font-size: .8rem; background: #fff; }
+.ine-tabla td, .ine-tabla th { vertical-align: middle; }
+.ine-valor { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .78rem; word-break: break-all; }
+.ine-conf { display: flex; align-items: center; gap: .35rem; }
+.ine-conf .progress { flex: 1; height: 6px; }
+.ine-conf span { font-size: .7rem; color: #495057; min-width: 2.2rem; text-align: right; }
+
+.ine-cotejo { background: #fff; border: 1px solid #e1e7ed; border-radius: 8px; padding: .5rem .6rem; }
+
+.ine-verificaciones { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: .5rem; margin-top: .6rem; }
+.ine-grupo { background: #fff; border: 1px solid #e1e7ed; border-radius: 8px; padding: .5rem .6rem; }
+.ine-grupo-titulo { font-weight: 800; font-size: .76rem; color: var(--azul-marino); text-transform: uppercase; letter-spacing: .03em; margin-bottom: .3rem; }
+.ine-lista { list-style: none; margin: 0; padding: 0; }
+.ine-lista li { display: flex; gap: .45rem; align-items: flex-start; padding: .25rem 0; border-bottom: 1px dashed #edf0f3; font-size: .78rem; }
+.ine-lista li:last-child { border-bottom: 0; }
+.ine-lista li > .bi { margin-top: .1rem; }
+.ine-detalle { color: #495057; font-size: .74rem; }
+.ine-texto { white-space: pre-wrap; font-size: .7rem; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 6px; padding: .5rem; max-height: 220px; overflow: auto; }

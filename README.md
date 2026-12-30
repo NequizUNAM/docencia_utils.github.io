@@ -10,8 +10,8 @@ repositorio; las páginas utilizan HTML/JavaScript y algunos servicios externos
 |---|---|
 | `index.html` | Portada y accesos al portal |
 | `pagina1-formulario.html` | Genera reportes de evaluación y guarda un histórico local |
-| `pagina2-convertidor-drive.html` | Convierte fotos/INE, valida datos mediante OCR y permite subirlas a Drive |
-| `pagina2-convertidor-drive2.0.html` | Variante del convertidor con presentación OCR ampliada |
+| `pagina2-convertidor-drive.html` | Convierte fotos/INE, da una revisión de apoyo de la INE con OCR y permite subirlas a Drive |
+| `pagina2-convertidor-drive2.0.html` | Misma página con el panel de revisión arriba del botón de subir |
 | `pagina3-pdf.html` | Consulta y descarga el PDF de capacitación |
 | `pagina4-itinerario.html` | Muestra el itinerario 2026 y su imagen |
 | `pagina5-iframe.html` | Muestra el mapa del plantel |
@@ -52,6 +52,7 @@ la navegación principal. `respaldo/rutas.html` contiene enlaces de ejemplo
 | `js/app.js` | Menú y pie de página |
 | `js/drive-links.js` | Pone los enlaces de Drive en la página |
 | `js/paginas/` | La lógica de cada página, un archivo por página |
+| `js/ine/` | Lectura y revisión de la INE: ver «Revisión de apoyo de la INE» abajo |
 | `control-facturas/config.js` | Ajustes de Control de Facturas |
 
 Para cambiar un enlace, una carpeta o el servicio, edita solo `config/config.js`. Para agregar un curso,
@@ -65,8 +66,9 @@ páginas no funcionan correctamente con `file://`. Con XAMPP encendido:
 
 ## Observaciones de mantenimiento
 
-- Los convertidores `pagina2-convertidor-drive*.html` comparten el código y solo
-  cambian la presentación del OCR; conviene decidir cuál será la versión oficial.
+- Los convertidores `pagina2-convertidor-drive*.html` comparten todo el código y
+  el mismo panel de revisión; solo cambia dónde queda el panel. Conviene decidir
+  cuál será la versión oficial.
 - Las páginas de `respaldo/` enlazaban semanas 3 y 4, pero esos archivos no
   existen; se quitaron esos accesos muertos. Si se recuperan los materiales,
   pueden volver a agregarse.
@@ -80,3 +82,45 @@ páginas no funcionan correctamente con `file://`. Con XAMPP encendido:
 - La herramienta `lista_jeraquizada/comunes-cataloga.html` incluye imágenes
   embebidas y depende de rutas absolutas (`/lib`, `/Comunes/Girar`) que no están
   incluidas aquí; requiere sus dependencias del sitio de origen para funcionar.
+
+## Revisión de apoyo de la INE
+
+Al elegir el frente y el reverso, la página lee la credencial **dentro del
+navegador** (Tesseract.js) y muestra un panel de apoyo. No da un veredicto:
+marca lo que conviene mirar a ojo y quien revisa decide.
+
+| Archivo | Qué hace |
+|---|---|
+| `js/ine/reglas.js` | CURP (dígito verificador de RENAPO, fecha, siglo, entidad), clave de elector, código del reverso (dígitos de control ICAO 9303), nombre, fechas y vigencia. Funciones puras |
+| `js/ine/auditor.js` | Coteja todo y arma las verificaciones: estructura, frente contra reverso contra CURP, registro del folio, duplicados y calidad |
+| `js/ine/lector.js` | OCR por pasadas: general, zona de datos del frente y franja del código del reverso. Cada dato sale con confianza y ubicación |
+| `js/ine/imagen.js` | Prepara la foto (horizontal, grises, contraste, blanco y negro), mide calidad, huella perceptual y EXIF |
+| `js/ine/historial.js` | Avisa si la misma foto, CURP, clave o número de credencial ya salió en otro folio revisado en ese equipo |
+| `js/ine/vista.js` | Dibuja el panel: caras con recuadros de color, tabla con confianza y lista de verificaciones |
+| `js/paginas/ine-ocr.js` | Une las piezas para el convertidor |
+
+Colores: verde concuerda, ámbar revisar a ojo, rojo no concuerda, gris no se leyó.
+Si un dato se leyó con poca confianza, una diferencia se marca en ámbar y no en rojo,
+porque puede ser error de lectura.
+
+Privacidad:
+- Las imágenes y los datos leídos no salen del navegador ni se escriben en consola.
+- El historial de duplicados guarda en `localStorage` solo huellas: 64 bits por foto
+  y SHA-256 con sal propia del equipo para CURP, clave y número de credencial. Se
+  borra a los 120 días o con «Borrar historial de este equipo».
+- Tesseract.js y el idioma español se descargan de jsDelivr la primera vez que se
+  elige una imagen de INE, no al abrir la página.
+
+Para ajustar la lectura: las zonas y pasadas están en `PASADAS` de `lector.js`;
+los umbrales de calidad y de confianza, en `auditor.js`.
+
+Si el servicio de Apps Script agrega `curp`, `fechaNacimiento` o `sexo` a la
+respuesta de `getFolioInfo`, el panel los coteja solo. Mientras, quien revisa
+puede escribir la CURP capturada en el campo del panel.
+
+Pruebas (datos ficticios, sin dependencias): `node pruebas/ine/reglas.test.js`
+
+## Subidas simultáneas
+
+Ver `docs/apps-script/subidas-simultaneas.md`: qué hace ya la página y qué
+conviene agregar al Apps Script para que dos personas no se encimen.

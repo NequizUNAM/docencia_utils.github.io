@@ -1,8 +1,8 @@
 /* =========================================================================
    CONVERTIDOR DE INE Y SELFIE · js/paginas/convertidor.js
    -------------------------------------------------------------------------
-   Lo usan las dos versiones de la página; solo cambia cómo se dibuja el
-   resultado del OCR (ine-resultado-compacto.js o ine-resultado-ampliado.js).
+   Lo usan las dos versiones de la página. La revisión de apoyo de la INE
+   (OCR y cotejos) está en js/paginas/ine-ocr.js y js/ine/.
 
    Flujo: folio → elegir imágenes → se arman al tamaño fijo en el navegador
    (INE 1300×400, selfie 265×320) → subir a Drive o descargar al equipo.
@@ -15,6 +15,13 @@ const CLAVE_LS_PROCESADO_POR = "convertidor_procesado_por";
 
 // Imágenes elegidas, tal como las abrió el navegador.
 let imagesObj = {
+  ineFrontal: null,
+  ineLateral: null,
+  selfie: null
+};
+
+// Archivos tal como se eligieron (solo para leer su EXIF; no se suben así).
+let archivosObj = {
   ineFrontal: null,
   ineLateral: null,
   selfie: null
@@ -65,6 +72,7 @@ $("#folioInput").on("input", function() {
   $("#folioInfoLabel").addClass("d-none");
   $("#folioInfoEmpty").removeClass("d-none");
   window.folioNombreActual = "";
+  window.folioRegistroActual = {};
 });
 
 // =======================================
@@ -92,6 +100,12 @@ $("#folioInput").on("blur", async function () {
 
     if (data.found) {
       window.folioNombreActual = String(data.nombre || "").trim();
+      // Si el servicio llega a mandar estos datos, la revisión de la INE los coteja.
+      window.folioRegistroActual = {
+        curp: data.curp || "",
+        fechaNacimiento: data.fechaNacimiento || "",
+        sexo: data.sexo || ""
+      };
 
       $("#folioInfoFolio").html(
         `<strong>Folio:</strong> ${escapeHtml(data.folio || folio)}`
@@ -122,8 +136,10 @@ $("#folioInput").on("blur", async function () {
 
       $("#folioInfoEmpty").addClass("d-none");
       $info.removeClass("d-none");
+      reauditarIneOcr();
     } else {
-      window.folioNombreActual = "";
+          window.folioNombreActual = "";
+      window.folioRegistroActual = {};
       $info.addClass("d-none");
       $("#folioInfoEmpty").removeClass("d-none");
       $("#folioInfoFolio").html("<strong>Folio:</strong> -");
@@ -189,6 +205,7 @@ function conectarImagen(input, destino, alCargar) {
       const img = await Comun.abrirImagen(archivo);
       if (miTurno !== turno) return;
       imagesObj[destino] = img;
+      archivosObj[destino] = archivo;
       alCargar();
     } catch (err) {
       alert(err.message);
@@ -251,7 +268,7 @@ function combineIneImages() {
     $("#ineStatus").empty();
 
     // Ambas caras de la INE ya están cargadas: se dispara la
-    // validación automática por OCR (CURP, Nombre, Vigencia).
+    // revisión de apoyo por OCR (js/paginas/ine-ocr.js).
     ejecutarValidacionOcrIne();
   }
 }
@@ -310,6 +327,11 @@ async function uploadToDrive(dataUrl, fileName, btnId, statusId, tipo) {
 
   const folio = validarFolio();
   if (!folio) return false;
+
+  // Varias personas pueden estar en esta página a la vez: justo antes de
+  // subir se pregunta otra vez al servicio si el folio ya tiene ese archivo,
+  // para no encimar el trabajo de alguien más sin darse cuenta.
+  if (!(await confirmarSiYaExiste(folio, tipo))) return false;
 
   // Congelar el contenido antes de iniciar fetch.
   const dataUrlSnapshot = String(dataUrl);
@@ -401,6 +423,25 @@ async function uploadToDrive(dataUrl, fileName, btnId, statusId, tipo) {
     updateButtonTexts();
     return false;
   }
+}
+
+/**
+ * ¿Ya hay INE o foto para este folio? Consulta fresca (no de memoria).
+ * Si la consulta falla no se bloquea la subida: el servicio decide.
+ */
+async function confirmarSiYaExiste(folio, tipo) {
+  let datos = null;
+  try {
+    Api.olvidarFolio(folio);
+    datos = await Api.folio(folio);
+  } catch (_) {
+    return true;
+  }
+  if (!datos || !datos.found) return true;
+  const estatus = tipo === "ine" ? datos.ineStatus : datos.fotoStatus;
+  if (String(estatus || "").trim().toLowerCase() !== "si") return true;
+  const que = tipo === "ine" ? "la INE" : "la foto";
+  return confirm(`El folio ${folio} ya tiene ${que} en Drive (quizá la subió otra persona hace un momento).\n\n¿Subirla de nuevo de todos modos?`);
 }
 
 /**
